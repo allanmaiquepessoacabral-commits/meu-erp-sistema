@@ -13,8 +13,6 @@
     </script>
     <!-- Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- Chart.js para os Gráficos -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- jsPDF para gerar Recibos -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     
@@ -27,6 +25,7 @@
         #titulo-pagina:focus { outline: none; }
         #menu [aria-current="page"] { background: #fff; color: #b23a6a; font-weight: 600; box-shadow: inset 3px 0 0 #b23a6a; }
         .painel-corpo { margin-left: auto; width: 100%; max-width: 32rem; height: 100%; overflow-y: auto; border-left: 1px solid #e4cfd0; }
+        [aria-expanded="true"] > .seta { transform: rotate(180deg); }
         .erro-campo { color: #b91c1c; font-size: .875rem; margin-top: .25rem; }
         [aria-invalid="true"] { border-color: #b91c1c !important; }
         #aviso { background: #f0fdf4; border-color: #86efac; color: #14532d; }
@@ -79,7 +78,13 @@
                 <!-- Separadores Restritos ao Admin -->
                 <button id="nav-fornecedores" onclick="mudarSeparador('fornecedores')" class="w-full text-left p-2 rounded hover:bg-white">Fornecedores</button>
                 <button id="nav-compras" onclick="mudarSeparador('compras')" class="w-full text-left p-2 rounded hover:bg-white">Compras</button>
-                <button id="nav-financeiro" onclick="mudarSeparador('financeiro')" class="w-full text-left p-2 rounded hover:bg-white">Financeiro</button>
+                <div id="nav-grupo-financeiro">
+                    <button id="nav-financeiro" onclick="abrirSubmenu()" aria-expanded="false" aria-controls="submenu-financeiro" class="w-full flex justify-between items-center text-left p-2 rounded hover:bg-white">Financeiro<svg class="seta w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
+                    <div id="submenu-financeiro" class="mt-1 ml-3 pl-2 border-l space-y-1" hidden>
+                        <button id="nav-RECEBER" onclick="abrirContas('RECEBER')" class="w-full text-left p-2 rounded hover:bg-white">Contas a receber</button>
+                        <button id="nav-PAGAR" onclick="abrirContas('PAGAR')" class="w-full text-left p-2 rounded hover:bg-white">Contas a pagar</button>
+                    </div>
+                </div>
             </nav>
             <div class="hidden-mobile mt-4 text-sm text-marca-suave">Perfil: <span id="user-role-display"></span></div>
         </aside>
@@ -110,21 +115,30 @@
                     <button onclick="carregarDashboard()" class="bg-marca-acao text-white px-6 py-2 rounded hover:bg-marca-escura font-semibold">Filtrar</button>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                    <div class="bg-white p-6 rounded shadow border-l-4 border-marca-anel">
-                        <h3 class="text-marca-suave text-sm">Faturado (Vendas)</h3>
-                        <p class="text-3xl font-semibold text-marca-texto mt-2" id="dash-vendas">R$ 0,00</p>
-                    </div>
-                    <div id="card-compras" class="bg-white p-6 rounded shadow border-l-4 border-marca-ouro">
-                        <h3 class="text-marca-suave text-sm">Gasto (Compras)</h3>
-                        <p class="text-3xl font-semibold text-marca-texto mt-2" id="dash-compras">R$ 0,00</p>
-                    </div>
+                <div class="bg-white p-6 rounded shadow mb-6">
+                    <h3 class="text-lg font-semibold mb-1">Resultado das vendas</h3>
+                    <p id="dash-periodo" class="text-sm text-marca-suave mb-4"></p>
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sr-only"><tr><th>Item</th><th>Valor</th><th>Percentual do faturamento</th></tr></thead>
+                        <tbody id="dash-resultado"></tbody>
+                    </table>
+                    <p id="dash-incompleto" class="mt-4 text-sm" hidden></p>
                 </div>
 
-                <div class="bg-white p-6 rounded shadow">
-                    <h3 class="text-lg font-semibold mb-4 text-marca-texto">Fluxo de Entradas vs Saídas</h3>
-                    <div class="relative h-64 w-full">
-                        <canvas id="graficoDashboard"></canvas>
+                <div id="dash-contas" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded shadow">
+                        <div class="flex flex-wrap justify-between gap-2 mb-4"><h3 class="text-lg font-semibold">Clientes a receber</h3><p id="dash-total-RECEBER" class="font-semibold"></p></div>
+                        <div class="overflow-auto max-h-96 border rounded"><table class="w-full text-left border-collapse">
+                            <thead class="sticky top-0"><tr class="bg-marca-blush border-b"><th class="p-2">Cliente</th><th class="p-2 text-right">Valor</th><th class="p-2 text-right">Vencimento</th></tr></thead>
+                            <tbody id="dash-lista-RECEBER"></tbody>
+                        </table></div>
+                    </div>
+                    <div class="bg-white p-6 rounded shadow">
+                        <div class="flex flex-wrap justify-between gap-2 mb-4"><h3 class="text-lg font-semibold">Fornecedores a pagar</h3><p id="dash-total-PAGAR" class="font-semibold"></p></div>
+                        <div class="overflow-auto max-h-96 border rounded"><table class="w-full text-left border-collapse">
+                            <thead class="sticky top-0"><tr class="bg-marca-blush border-b"><th class="p-2">Fornecedor</th><th class="p-2 text-right">Valor</th><th class="p-2 text-right">Vencimento</th></tr></thead>
+                            <tbody id="dash-lista-PAGAR"></tbody>
+                        </table></div>
                     </div>
                 </div>
             </section>
@@ -134,13 +148,17 @@
                 <div class="bg-white p-6 rounded shadow">
                     <div class="flex justify-between items-center flex-wrap gap-2 mb-4">
                         <h3 class="text-lg font-semibold">Catálogo e Estoque</h3>
-                        <button onclick="abrirModalNovoProduto()" class="bg-marca-acao text-white px-4 py-2 rounded hover:bg-marca-escura font-medium">+ Novo Produto</button>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="btn-relatorio" onclick="gerarRelatorioEstoque()" class="bg-white border border-marca-campo px-4 py-2 rounded font-medium">Relatório de estoque</button>
+                            <button onclick="abrirModalNovoProduto()" class="bg-marca-acao text-white px-4 py-2 rounded hover:bg-marca-escura font-medium">+ Novo Produto</button>
+                        </div>
                     </div>
                     <div id="caixa-busca-produtos" class="mb-4" hidden><label for="busca-produtos" class="block text-sm font-medium mb-1">Buscar produto</label><input type="search" id="busca-produtos" autocomplete="off" oninput="aplicarBusca('produtos')" class="w-full max-w-sm border p-2 rounded"></div>
                     <div class="overflow-x-auto border rounded"><table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-marca-blush border-b">
                                 <th class="p-2">Nome</th>
+                                <th class="p-2">EAN/GTIN</th>
                                 <th class="p-2">Custo</th>
                                 <th class="p-2">Venda</th>
                                 <th class="p-2">Estoque</th>
@@ -234,6 +252,7 @@
                                 <th class="p-2">Fornecedor</th>
                                 <th class="p-2">Itens</th>
                                 <th class="p-2 text-right font-semibold">Total Gasto</th>
+                                <th class="p-2">Pagamento</th>
                                 <th class="p-2 text-center">Ações</th>
                             </tr>
                         </thead>
@@ -246,15 +265,16 @@
             <section id="financeiro" class="tab-content">
                 <div class="bg-white p-6 rounded shadow">
                     <div class="flex justify-between items-center flex-wrap gap-2 mb-4">
-                        <h3 class="text-lg font-semibold">Contas a Pagar e Receber</h3>
-                        <button onclick="abrirModalNovoFinanceiro()" class="bg-marca-acao text-white px-4 py-2 rounded hover:bg-marca-escura font-medium">+ Novo Registro</button>
+                        <h3 id="fin-titulo" class="text-lg font-semibold">Contas a receber</h3>
+                        <button id="fin-novo" onclick="abrirModalNovoFinanceiro()" class="bg-marca-acao text-white px-4 py-2 rounded hover:bg-marca-escura font-medium">+ Nova conta a receber</button>
                     </div>
+                    <p id="fin-pendente" class="mb-4"></p>
                     <div id="caixa-busca-financeiro" class="mb-4" hidden><label for="busca-financeiro" class="block text-sm font-medium mb-1">Buscar conta</label><input type="search" id="busca-financeiro" autocomplete="off" oninput="aplicarBusca('financeiro')" class="w-full max-w-sm border p-2 rounded"></div>
                     <div class="overflow-x-auto border rounded"><table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-marca-blush border-b">
-                                <th class="p-2">Tipo</th>
                                 <th class="p-2">Descrição</th>
+                                <th class="p-2" id="fin-coluna-pessoa">Cliente</th>
                                 <th class="p-2 text-right">Valor</th>
                                 <th class="p-2 text-center">Vencimento</th>
                                 <th class="p-2 text-center">Status</th>
@@ -274,25 +294,31 @@
         <div class="painel-corpo bg-white p-6">
             <h3 id="modal-financeiro-titulo" class="text-xl font-semibold mb-4">Novo Registro Financeiro</h3>
             <div>
+                <input type="hidden" id="fin-id">
                 <div class="mb-3">
-                    <label for="fin-tipo" class="block text-sm font-medium mb-1">Tipo</label>
-                    <select id="fin-tipo" class="w-full border p-2 rounded">
-                        <option value="RECEBER">A Receber (Entrada)</option>
-                        <option value="PAGAR">A Pagar (Saída)</option>
-                    </select>
+                    <label for="fin-pessoa" id="fin-pessoa-rotulo" class="block text-sm font-medium mb-1">Cliente (opcional)</label>
+                    <select id="fin-pessoa" class="w-full border p-2 rounded"></select>
                 </div>
                 <div class="mb-3">
                     <label for="fin-descricao" class="block text-sm font-medium mb-1">Descrição</label>
                     <input type="text" id="fin-descricao" class="w-full border p-2 rounded" placeholder="Ex: Conta de Luz, Serviço Extra...">
                 </div>
-                <div class="mb-3">
-                    <label for="fin-valor" class="block text-sm font-medium mb-1">Valor (R$)</label>
-                    <input type="number" step="0.01" id="fin-valor" class="w-full border p-2 rounded">
+                <div class="flex flex-wrap gap-4 mb-3">
+                    <div class="flex-1">
+                        <label for="fin-valor" id="fin-valor-rotulo" class="block text-sm font-medium mb-1">Valor total (R$)</label>
+                        <input type="number" step="0.01" id="fin-valor" oninput="gerarParcelas('fin', 'valor')" class="w-full border p-2 rounded">
+                    </div>
+                    <div id="fin-caixa-parcelas" class="flex-1">
+                        <label for="fin-parcelas" class="block text-sm font-medium mb-1">Quantidade de parcelas</label>
+                        <input type="number" id="fin-parcelas" min="1" max="60" step="1" oninput="gerarParcelas('fin')" class="w-full border p-2 rounded">
+                    </div>
                 </div>
+                <p id="fin-valor-fixo" class="mb-3 text-sm" hidden></p>
                 <div class="mb-6">
-                    <label for="fin-vencimento" class="block text-sm font-medium mb-1">Data de Vencimento</label>
-                    <input type="date" id="fin-vencimento" class="w-full border p-2 rounded">
+                    <label for="fin-vencimento" id="fin-vencimento-rotulo" class="block text-sm font-medium mb-1">Vencimento</label>
+                    <input type="date" id="fin-vencimento" oninput="gerarParcelas('fin', 'vencimento')" class="w-full border p-2 rounded">
                 </div>
+                <div data-parcelas="fin"></div>
                 <div data-acoes class="flex justify-end gap-2">
                     <button onclick="fecharModalFinanceiro()" class="px-4 py-2 bg-white border border-marca-campo rounded">Cancelar</button>
                     <button id="btn-guardar-fin" onclick="guardarFinanceiro()" class="px-4 py-2 bg-marca-acao text-white rounded hover:bg-marca-escura">Salvar</button>
@@ -302,11 +328,11 @@
     </div>
     
     <div id="modal-confirmar" role="alertdialog" aria-modal="true" aria-labelledby="modal-confirmar-titulo" aria-describedby="confirmar-texto" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-confirmar-titulo" class="text-xl font-semibold mb-4"></h3><p id="confirmar-texto" class="mb-6 whitespace-pre-line"></p><div data-acoes class="flex justify-end gap-2"><button onclick="fecharPainel('confirmar')" class="px-4 py-2 bg-white border border-marca-campo rounded">Voltar</button><button id="confirmar-botao" onclick="executarConfirmacao()" class="px-4 py-2 bg-red-700 text-white rounded"></button></div></div></div>
-    <div id="modal-produto" role="dialog" aria-modal="true" aria-labelledby="modal-produto-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-produto-titulo" class="text-xl font-semibold mb-4">Novo Produto</h3><div><input type="hidden" id="produto-id"><div class="mb-3"><label for="produto-nome" class="block text-sm font-medium mb-1">Nome</label><input type="text" id="produto-nome" class="w-full border p-2 rounded"></div><div class="mb-3 flex gap-2"><div class="w-1/2"><label for="produto-custo" class="block text-sm font-medium mb-1">Custo (R$)</label><input type="number" step="0.01" id="produto-custo" class="w-full border p-2 rounded"></div><div class="w-1/2"><label for="produto-preco" class="block text-sm font-medium mb-1">Venda (R$)</label><input type="number" step="0.01" id="produto-preco" class="w-full border p-2 rounded"></div></div><div class="mb-6"><label for="produto-estoque" class="block text-sm font-medium mb-1">Estoque</label><input type="number" id="produto-estoque" class="w-full border p-2 rounded"></div><div data-acoes class="flex justify-end gap-2"><button onclick="fecharModalProduto()" class="px-4 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarProduto()" class="px-4 py-2 bg-marca-acao text-white rounded">Salvar</button></div></div></div></div>
+    <div id="modal-produto" role="dialog" aria-modal="true" aria-labelledby="modal-produto-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-produto-titulo" class="text-xl font-semibold mb-4">Novo Produto</h3><div><input type="hidden" id="produto-id"><div class="mb-3"><label for="produto-nome" class="block text-sm font-medium mb-1">Nome</label><input type="text" id="produto-nome" class="w-full border p-2 rounded"></div><div class="mb-3"><label for="produto-ean" class="block text-sm font-medium mb-1">Código EAN/GTIN (opcional)</label><input type="text" inputmode="numeric" id="produto-ean" autocomplete="off" class="w-full border p-2 rounded"><div data-leitor="produto"></div></div><div class="mb-3 flex gap-2"><div class="w-1/2"><label for="produto-custo" class="block text-sm font-medium mb-1">Custo (R$)</label><input type="number" step="0.01" id="produto-custo" class="w-full border p-2 rounded"></div><div class="w-1/2"><label for="produto-preco" class="block text-sm font-medium mb-1">Venda (R$)</label><input type="number" step="0.01" id="produto-preco" class="w-full border p-2 rounded"></div></div><div class="mb-6"><label for="produto-estoque" class="block text-sm font-medium mb-1">Estoque</label><input type="number" id="produto-estoque" class="w-full border p-2 rounded"></div><div data-acoes class="flex justify-end gap-2"><button onclick="fecharModalProduto()" class="px-4 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarProduto()" class="px-4 py-2 bg-marca-acao text-white rounded">Salvar</button></div></div></div></div>
     <div id="modal-cliente" role="dialog" aria-modal="true" aria-labelledby="modal-cliente-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-cliente-titulo" class="text-xl font-semibold mb-4">Novo Cliente</h3><div><input type="hidden" id="cliente-id"><div class="mb-3"><label for="cliente-nome" class="block text-sm font-medium mb-1">Nome</label><input type="text" id="cliente-nome" class="w-full border p-2 rounded"></div><div class="mb-6"><label for="cliente-telefone" class="block text-sm font-medium mb-1">Telefone</label><input type="text" id="cliente-telefone" class="w-full border p-2 rounded"></div><div data-acoes class="flex justify-end gap-2"><button onclick="fecharModalCliente()" class="px-4 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarCliente()" class="px-4 py-2 bg-marca-acao text-white rounded">Salvar</button></div></div></div></div>
     <div id="modal-fornecedor" role="dialog" aria-modal="true" aria-labelledby="modal-fornecedor-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-fornecedor-titulo" class="text-xl font-semibold mb-4">Novo Fornecedor</h3><div><input type="hidden" id="fornecedor-id"><div class="mb-3"><label for="fornecedor-nome" class="block text-sm font-medium mb-1">Empresa</label><input type="text" id="fornecedor-nome" class="w-full border p-2 rounded"></div><div class="mb-6"><label for="fornecedor-telefone" class="block text-sm font-medium mb-1">Telefone</label><input type="text" id="fornecedor-telefone" class="w-full border p-2 rounded"></div><div data-acoes class="flex justify-end gap-2"><button onclick="fecharModalFornecedor()" class="px-4 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarFornecedor()" class="px-4 py-2 bg-marca-acao text-white rounded">Salvar</button></div></div></div></div>
-    <div id="modal-venda" role="dialog" aria-modal="true" aria-labelledby="modal-venda-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-venda-titulo" class="text-xl font-semibold mb-4 border-b pb-2">Nova Venda</h3><div class="mb-4"><label for="venda-cliente" class="block text-sm font-medium mb-1">Cliente</label><select id="venda-cliente" class="w-full border p-2 rounded bg-marca-fundo"></select></div><div class="mb-4 bg-marca-fundo p-4 rounded border"><div class="flex flex-wrap sm:flex-nowrap gap-2"><select id="venda-produto" aria-label="Produto" class="min-w-0 w-full sm:w-auto sm:flex-1 border p-2 rounded"></select><input type="number" id="venda-qtd" aria-label="Quantidade" class="w-20 border p-2 rounded text-center" min="1" value="1"><button onclick="adicionarAoCarrinhoVenda()" class="bg-marca-acao text-white px-4 py-2 rounded">Adicionar</button></div></div><div class="min-h-[150px] max-h-[250px] overflow-y-auto mb-4 border rounded"><table class="w-full text-left text-sm"><thead class="sticky top-0 bg-marca-blush"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Quantidade</th><th class="p-2 text-right">Subtotal</th><th class="p-2 text-center">Remover</th></tr></thead><tbody id="venda-carrinho-tbody"></tbody></table></div><p id="venda-carrinho-erro" role="alert" class="erro-campo hidden"></p><div class="flex justify-between items-end border-t pt-4 mb-6"><div><label for="venda-desconto" class="block text-sm font-semibold mb-1">Desconto (R$)</label><input type="number" id="venda-desconto" class="w-32 border p-2 rounded text-right" step="0.01" value="0" oninput="atualizarCarrinhoVendaUI()"></div><div class="text-right"><span id="venda-total-final" class="text-3xl font-semibold text-marca-texto">R$ 0,00</span></div></div><div class="flex flex-wrap gap-4 mb-6"><div class="flex-1"><label for="venda-forma" class="block text-sm font-medium mb-1">Forma de pagamento</label><select id="venda-forma" onchange="alternarVencimento()" class="w-full border p-2 rounded"><option value="">Selecione</option><option value="PIX">Pix</option><option value="DINHEIRO">Dinheiro</option><option value="CARTAO">Cartão</option><option value="FIADO">Fiado</option></select></div><div id="caixa-vencimento" class="flex-1" hidden><label for="venda-vencimento" class="block text-sm font-medium mb-1">Vencimento do fiado</label><input type="date" id="venda-vencimento" class="w-full border p-2 rounded"></div></div><div data-acoes class="flex justify-end gap-3"><button onclick="fecharModalVenda()" class="px-6 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarVenda()" class="px-6 py-2 bg-marca-acao text-white rounded">Registrar Venda</button></div></div></div>
-    <div id="modal-compra" role="dialog" aria-modal="true" aria-labelledby="modal-compra-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-compra-titulo" class="text-xl font-semibold mb-4 border-b pb-2">Nova Compra</h3><div class="mb-4"><label for="compra-fornecedor" class="block text-sm font-medium mb-1">Fornecedor</label><select id="compra-fornecedor" class="w-full border p-2 rounded bg-marca-fundo"></select></div><div class="mb-4 bg-marca-fundo p-4 rounded border"><div class="flex flex-wrap sm:flex-nowrap gap-2"><select id="compra-produto" aria-label="Produto" class="min-w-0 w-full sm:w-auto sm:flex-1 border p-2 rounded"></select><input type="number" id="compra-qtd" aria-label="Quantidade" class="w-20 border p-2 rounded text-center" min="1" value="1"><button onclick="adicionarAoCarrinhoCompra()" class="bg-marca-acao text-white px-4 py-2 rounded">Adicionar</button></div></div><div class="min-h-[150px] max-h-[250px] overflow-y-auto mb-4 border rounded"><table class="w-full text-left text-sm"><thead class="sticky top-0 bg-marca-blush"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Quantidade</th><th class="p-2 text-right">Subtotal</th><th class="p-2 text-center">Remover</th></tr></thead><tbody id="compra-carrinho-tbody"></tbody></table></div><p id="compra-carrinho-erro" role="alert" class="erro-campo hidden"></p><div class="flex justify-end items-end border-t pt-4 mb-6"><div class="text-right"><span id="compra-total-final" class="text-3xl font-semibold text-marca-texto">R$ 0,00</span></div></div><div data-acoes class="flex justify-end gap-3"><button onclick="fecharModalCompra()" class="px-6 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarCompra()" class="px-6 py-2 bg-marca-acao text-white rounded">Registrar Compra</button></div></div></div>
+    <div id="modal-venda" role="dialog" aria-modal="true" aria-labelledby="modal-venda-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-venda-titulo" class="text-xl font-semibold mb-4 border-b pb-2">Nova Venda</h3><div id="venda-escolher-cliente" class="mb-4"><label for="venda-cliente" class="block text-sm font-medium mb-1">Cliente</label><select id="venda-cliente" class="w-full border p-2 rounded bg-marca-fundo"></select><button onclick="alternarNovoCliente(true)" class="mt-2 text-marca-acao underline">+ Cadastrar novo cliente</button></div><div id="venda-novo-cliente" role="group" aria-labelledby="venda-novo-cliente-titulo" class="mb-4 bg-marca-fundo p-4 rounded border" hidden><p id="venda-novo-cliente-titulo" class="font-semibold mb-3">Novo cliente</p><div class="mb-3"><label for="venda-cliente-nome" class="block text-sm font-medium mb-1">Nome</label><input type="text" id="venda-cliente-nome" autocomplete="off" class="w-full border p-2 rounded"></div><div class="mb-3"><label for="venda-cliente-telefone" class="block text-sm font-medium mb-1">Telefone (opcional)</label><input type="tel" id="venda-cliente-telefone" autocomplete="off" class="w-full border p-2 rounded"></div><p id="venda-novo-cliente-erro" role="alert" class="erro-campo mb-3"></p><div class="flex justify-end gap-2"><button onclick="alternarNovoCliente(false)" class="px-4 py-2 bg-white border border-marca-campo rounded">Voltar à lista</button><button onclick="guardarClienteDaVenda()" class="px-4 py-2 bg-marca-acao text-white rounded">Salvar cliente</button></div></div><div class="mb-4 bg-marca-fundo p-4 rounded border"><div class="flex flex-wrap sm:flex-nowrap gap-2"><select id="venda-produto" aria-label="Produto" class="min-w-0 w-full sm:w-auto sm:flex-1 border p-2 rounded"></select><input type="number" id="venda-qtd" aria-label="Quantidade" class="w-20 border p-2 rounded text-center" min="1" value="1"><button id="venda-adicionar" onclick="adicionarAoCarrinhoVenda()" class="bg-marca-acao text-white px-4 py-2 rounded">Adicionar</button></div><div data-leitor="venda"></div></div><div class="min-h-[150px] max-h-[250px] overflow-y-auto mb-4 border rounded"><table class="w-full text-left text-sm"><thead class="sticky top-0 bg-marca-blush"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Quantidade</th><th class="p-2 text-right">Subtotal</th><th class="p-2 text-center">Remover</th></tr></thead><tbody id="venda-carrinho-tbody"></tbody></table></div><p id="venda-carrinho-erro" role="alert" class="erro-campo hidden"></p><div class="flex justify-between items-end border-t pt-4 mb-6"><div><label for="venda-desconto" class="block text-sm font-semibold mb-1">Desconto (R$)</label><input type="number" id="venda-desconto" class="w-32 border p-2 rounded text-right" step="0.01" value="0" oninput="atualizarCarrinhoVendaUI()"></div><div class="text-right"><span id="venda-total-final" class="text-3xl font-semibold text-marca-texto">R$ 0,00</span></div></div><div class="mb-4"><label for="venda-forma" class="block text-sm font-medium mb-1">Forma de pagamento</label><select id="venda-forma" onchange="alternarPrazo('venda')" class="w-full border p-2 rounded"><option value="">Selecione</option><option value="PIX">Pix</option><option value="DINHEIRO">Dinheiro</option><option value="CARTAO">Cartão</option><option value="FIADO">Fiado</option></select></div><div id="venda-prazo" hidden><div class="flex flex-wrap gap-4 mb-3"><div class="flex-1"><label for="venda-parcelas" class="block text-sm font-medium mb-1">Quantidade de parcelas</label><input type="number" id="venda-parcelas" min="1" max="60" step="1" value="1" oninput="gerarParcelas('venda')" class="w-full border p-2 rounded"></div><div class="flex-1"><label for="venda-vencimento" id="venda-vencimento-rotulo" class="block text-sm font-medium mb-1">Vencimento</label><input type="date" id="venda-vencimento" oninput="gerarParcelas('venda', 'vencimento')" class="w-full border p-2 rounded"></div></div><div data-parcelas="venda"></div></div><div data-acoes class="flex justify-end gap-3"><button onclick="fecharModalVenda()" class="px-6 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarVenda()" class="px-6 py-2 bg-marca-acao text-white rounded">Registrar Venda</button></div></div></div>
+    <div id="modal-compra" role="dialog" aria-modal="true" aria-labelledby="modal-compra-titulo" class="painel hidden fixed inset-0 bg-black bg-opacity-50 z-50"><div class="painel-corpo bg-white p-6"><h3 id="modal-compra-titulo" class="text-xl font-semibold mb-4 border-b pb-2">Nova Compra</h3><div class="mb-4"><label for="compra-fornecedor" class="block text-sm font-medium mb-1">Fornecedor</label><select id="compra-fornecedor" class="w-full border p-2 rounded bg-marca-fundo"></select></div><div class="mb-4 bg-marca-fundo p-4 rounded border"><div class="flex flex-wrap sm:flex-nowrap gap-2"><select id="compra-produto" aria-label="Produto" onchange="preencherValoresCompra()" class="min-w-0 w-full border p-2 rounded"></select></div><div class="flex flex-wrap items-end gap-2 mt-3"><div class="w-20"><label for="compra-qtd" class="block text-sm mb-1">Quant.</label><input type="number" id="compra-qtd" class="w-full border p-2 rounded text-center" min="1" value="1"></div><div class="flex-1"><label for="compra-custo" class="block text-sm mb-1">Custo un. (R$)</label><input type="number" step="0.01" min="0" id="compra-custo" class="w-full border p-2 rounded"></div><div class="flex-1"><label for="compra-preco" class="block text-sm mb-1">Venda un. (R$)</label><input type="number" step="0.01" min="0" id="compra-preco" class="w-full border p-2 rounded"></div><button onclick="adicionarAoCarrinhoCompra()" class="w-full sm:w-auto bg-marca-acao text-white px-4 py-2 rounded">Adicionar</button></div><p class="text-sm mt-2">Ao registrar a compra, o cadastro do produto recebe a quantidade e estes valores.</p></div><div class="min-h-[150px] max-h-[250px] overflow-y-auto mb-4 border rounded"><table class="w-full text-left text-sm"><thead class="sticky top-0 bg-marca-blush"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Quantidade</th><th class="p-2 text-right">Subtotal</th><th class="p-2 text-center">Remover</th></tr></thead><tbody id="compra-carrinho-tbody"></tbody></table></div><p id="compra-carrinho-erro" role="alert" class="erro-campo hidden"></p><div class="flex justify-end items-end border-t pt-4 mb-6"><div class="text-right"><span id="compra-total-final" class="text-3xl font-semibold text-marca-texto">R$ 0,00</span></div></div><div class="mb-4"><label for="compra-forma" class="block text-sm font-medium mb-1">Pagamento ao fornecedor</label><select id="compra-forma" onchange="alternarPrazo('compra')" class="w-full border p-2 rounded"><option value="">Selecione</option><option value="VISTA">À vista (já paga)</option><option value="PRAZO">A prazo (criar conta a pagar)</option></select></div><div id="compra-prazo" hidden><div class="flex flex-wrap gap-4 mb-3"><div class="flex-1"><label for="compra-parcelas" class="block text-sm font-medium mb-1">Quantidade de parcelas</label><input type="number" id="compra-parcelas" min="1" max="60" step="1" value="1" oninput="gerarParcelas('compra')" class="w-full border p-2 rounded"></div><div class="flex-1"><label for="compra-vencimento" id="compra-vencimento-rotulo" class="block text-sm font-medium mb-1">Vencimento</label><input type="date" id="compra-vencimento" oninput="gerarParcelas('compra', 'vencimento')" class="w-full border p-2 rounded"></div></div><div data-parcelas="compra"></div></div><div data-acoes class="flex justify-end gap-3"><button onclick="fecharModalCompra()" class="px-6 py-2 bg-white border border-marca-campo rounded">Cancelar</button><button onclick="guardarCompra()" class="px-6 py-2 bg-marca-acao text-white rounded">Registrar Compra</button></div></div></div>
 
     <script>
         const SUPABASE_URL = 'https://lllozpebuligdfxhmjof.supabase.co';
@@ -315,7 +341,6 @@
 
         let listaProdutosGlobais = []; let listaClientesGlobais = []; let listaFornecedoresGlobais = [];
         let carrinhoVenda = []; let carrinhoCompra = [];
-        let graficoInstancia = null; // Para o Chart.js
 
         // FUNÇÃO DE CONVERSÃO PARA MOEDA BRASILEIRA (R$)
         function formatarMoeda(valor) {
@@ -397,17 +422,31 @@
         // --- VALIDAÇÃO DOS CAMPOS ---
         const obrigatorio = mensagem => v => v.trim() ? '' : mensagem;
         const dinheiro = v => v !== '' && Number(v) >= 0 ? '' : 'Informe um valor igual ou maior que zero.';
+        const limparEan = v => v.replace(/[\s.-]/g, '');
+        // 8, 12, 13 ou 14 números; o último confere os anteriores
+        function eanValido(codigo) {
+            if (!/^(\d{8}|\d{12,14})$/.test(codigo)) return false;
+            const numeros = [...codigo].map(Number).reverse();
+            return numeros.reduce((soma, n, i) => soma + n * (i % 2 ? 3 : 1), 0) % 10 === 0;
+        }
         const REGRAS = {
             'login-user': (v, el) => !v.trim() ? 'Informe seu e-mail.' : el.validity.typeMismatch ? 'Use o formato nome@exemplo.com.' : '',
             'login-pass': obrigatorio('Informe sua senha.'),
             'produto-nome': obrigatorio('Informe o nome do produto.'),
+            'produto-ean': v => !limparEan(v) || eanValido(limparEan(v)) ? '' : 'Código inválido. Confira os números do código de barras.',
             'produto-custo': dinheiro,
             'produto-preco': dinheiro,
             'produto-estoque': v => v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0 ? '' : 'Informe um número inteiro, a partir de zero.',
             'cliente-nome': obrigatorio('Informe o nome do cliente.'),
+            'venda-cliente-nome': obrigatorio('Informe o nome do cliente.'),
             'fornecedor-nome': obrigatorio('Informe o nome da empresa.'),
             'fin-descricao': obrigatorio('Informe a descrição.'),
             'fin-valor': v => Number(v) > 0 ? '' : 'Informe um valor maior que zero.',
+            'venda-parcelas': v => REGRAS['fin-parcelas'](v),
+            'compra-parcelas': v => REGRAS['fin-parcelas'](v),
+            'compra-forma': obrigatorio('Selecione como a compra será paga.'),
+            'compra-vencimento': obrigatorio('Informe a data de vencimento.'),
+            'fin-parcelas': v => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 60 ? '' : 'Informe de 1 a 60 parcelas.',
             'fin-vencimento': obrigatorio('Informe a data de vencimento.'),
             'venda-cliente': obrigatorio('Selecione o cliente.'),
             'compra-fornecedor': obrigatorio('Selecione o fornecedor.'),
@@ -463,6 +502,7 @@
         }
 
         function fecharPainel(nome) {
+            fecharLeitor();
             document.getElementById('modal-' + nome).classList.add('hidden');
             document.getElementById('app-screen').inert = false;
             (botaoDeOrigem?.isConnected ? botaoDeOrigem : document.getElementById('titulo-pagina')).focus();
@@ -484,7 +524,7 @@
             const nome = painel.id.replace('modal-', '');
             if (e.key === 'Escape' && !painel.dataset.salvando) fecharPainel(nome);
             if (e.key === 'Tab') {
-                const itens = [...painel.querySelectorAll('input:not([type=hidden]), select, button:not(:disabled)')];
+                const itens = [...painel.querySelectorAll('input:not([type=hidden]), select, button:not(:disabled)')].filter(i => i.offsetParent);
                 const ultimo = itens[itens.length - 1];
                 if (e.shiftKey && document.activeElement === itens[0]) { e.preventDefault(); ultimo.focus(); }
                 else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); itens[0].focus(); }
@@ -569,7 +609,7 @@
             }
 
             ehAdmin = perfil.perfil === 'Administrador';
-            ['nav-compras', 'nav-financeiro', 'nav-fornecedores', 'card-compras'].forEach(id => {
+            ['nav-compras', 'nav-grupo-financeiro', 'nav-fornecedores', 'dash-contas'].forEach(id => {
                 document.getElementById(id).classList.toggle('hidden', !ehAdmin);
             });
             document.getElementById('user-avatar').innerText = perfil.nome;
@@ -590,14 +630,21 @@
         }).catch(() => mostrarErroLogin('Não foi possível retomar a sessão. Entre novamente.'));
 
         // --- NAVEGAÇÃO ---
+        // Sem argumento, alterna entre aberto e fechado
+        function abrirSubmenu(abrir) {
+            const submenu = document.getElementById('submenu-financeiro');
+            submenu.hidden = !(abrir ?? submenu.hidden);
+            document.getElementById('nav-financeiro').setAttribute('aria-expanded', String(!submenu.hidden));
+        }
         function mudarSeparador(id) {
             document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
             document.getElementById(id).classList.add('active');
             document.querySelectorAll('#menu button').forEach(b => b.removeAttribute('aria-current'));
-            document.getElementById('nav-' + id).setAttribute('aria-current', 'page');
+            document.getElementById('nav-' + (id === 'financeiro' ? tipoFinanceiro : id)).setAttribute('aria-current', 'page');
+            abrirSubmenu(id === 'financeiro');
             document.getElementById('aviso').classList.add('hidden');
             if (!document.getElementById('menu').classList.contains('fechado')) alternarMenu();
-            document.getElementById('titulo-pagina').innerText = id.charAt(0).toUpperCase() + id.slice(1);
+            document.getElementById('titulo-pagina').innerText = id === 'financeiro' ? tituloContas(tipoFinanceiro) : id.charAt(0).toUpperCase() + id.slice(1);
             
             if (id === 'dashboard') carregarDashboard();
             if (id === 'produtos') carregarProdutos();
@@ -619,19 +666,32 @@
 
         async function carregarProdutos() {
             listaProdutosGlobais = await carregarTabela('produtos', db.from('produtos').select('*').order('nome'),
-                p => `<tr class="border-b hover:bg-marca-fundo"><td class="p-2">${esc(p.nome)}</td><td class="p-2">${formatarMoeda(p.custo)}</td><td class="p-2">${formatarMoeda(p.preco_venda)}</td><td class="p-2 ${p.estoque < 5 ? 'text-red-700 font-semibold' : ''}">${p.estoque}${p.estoque < 5 ? ' (baixo)' : ''}</td><td class="p-2">${botaoEditar('prepararEdicaoProduto', p.id, p.nome)}</td></tr>`,
+                p => `<tr class="border-b hover:bg-marca-fundo"><td class="p-2">${esc(p.nome)}</td><td class="p-2">${esc(p.ean || '-')}</td><td class="p-2">${formatarMoeda(p.custo)}</td><td class="p-2">${formatarMoeda(p.preco_venda)}</td><td class="p-2 ${p.estoque < 5 ? 'text-red-700 font-semibold' : ''}">${p.estoque}${p.estoque < 5 ? ' (baixo)' : ''}</td><td class="p-2">${botaoEditar('prepararEdicaoProduto', p.id, p.nome)}</td></tr>`,
                 'Nenhum produto cadastrado. Cadastre o primeiro para controlar o estoque e vender.', ['Cadastrar produto', 'abrirModalNovoProduto']);
         }
-        function abrirModalNovoProduto() { preencher({ 'produto-id': '', 'produto-nome': '', 'produto-custo': '', 'produto-preco': '', 'produto-estoque': '' }); abrirPainel('produto', 'Novo Produto'); }
+        function abrirModalNovoProduto() { preencher({ 'produto-id': '', 'produto-nome': '', 'produto-ean': '', 'produto-custo': '', 'produto-preco': '', 'produto-estoque': '' }); abrirPainel('produto', 'Novo Produto'); }
         function prepararEdicaoProduto(id) {
             const p = listaProdutosGlobais.find(x => x.id === id); if(!p) return;
-            preencher({ 'produto-id': p.id, 'produto-nome': p.nome, 'produto-custo': p.custo, 'produto-preco': p.preco_venda, 'produto-estoque': p.estoque });
+            preencher({ 'produto-id': p.id, 'produto-nome': p.nome, 'produto-ean': p.ean, 'produto-custo': p.custo, 'produto-preco': p.preco_venda, 'produto-estoque': p.estoque });
             abrirPainel('produto', 'Editar Produto');
         }
         function fecharModalProduto() { fecharPainel('produto'); }
+        // Só mexe no estoque se ele foi alterado na tela e ninguém vendeu ou comprou nesse meio-tempo
+        async function gravarProduto(id, dados) {
+            const antes = id && listaProdutosGlobais.find(p => p.id === id);
+            if (!antes) return gravarCadastro('produtos', id, dados);
+            const { estoque, ...resto } = dados;
+            if (Number(estoque) === Number(antes.estoque)) return gravarCadastro('produtos', id, resto);
+            const alterados = await executar(db.from('produtos').update(dados).eq('id', id).eq('estoque', antes.estoque).select('id'));
+            if (!alterados.length) throw { code: 'P0001', message: 'O estoque deste produto mudou enquanto você editava. Cancele, abra de novo e confira o saldo.' };
+        }
         async function guardarProduto() {
-            const dados = { nome: valor('produto-nome').trim(), custo: valor('produto-custo'), preco_venda: valor('produto-preco'), estoque: valor('produto-estoque') };
-            if (await salvarPainel('produto', ['produto-nome', 'produto-custo', 'produto-preco', 'produto-estoque'], () => gravarCadastro('produtos', valor('produto-id'), dados))) { mostrarAviso('Produto salvo.'); carregarProdutos(); }
+            const dados = { nome: valor('produto-nome').trim(), ean: limparEan(valor('produto-ean')) || null, custo: valor('produto-custo'), preco_venda: valor('produto-preco'), estoque: valor('produto-estoque') };
+            const gravar = () => gravarProduto(valor('produto-id'), dados).catch(err => {
+                // 23505: o banco não aceita o mesmo código em dois produtos
+                throw err.code === '23505' ? { code: 'P0001', message: 'Este código EAN/GTIN já está em outro produto.' } : err;
+            });
+            if (await salvarPainel('produto', ['produto-nome', 'produto-ean', 'produto-custo', 'produto-preco', 'produto-estoque'], gravar)) { mostrarAviso('Produto salvo.'); carregarProdutos(); }
         }
 
         async function carregarClientes() {
@@ -716,6 +776,67 @@
             doc.save(`Recibo_Venda_${clienteNome.replace(/\s+/g, '_')}_${data.replace(/\//g, '-')}.pdf`);
         }
 
+        // --- RELATÓRIO DE ESTOQUE ---
+        async function gerarRelatorioEstoque() {
+            if (!window.jspdf) return mostrarAviso('Não foi possível gerar o relatório. Atualize a página e tente novamente.', true);
+            const botao = document.getElementById('btn-relatorio');
+            botao.disabled = true;
+            try {
+                // busca o saldo na hora; o banco entrega no máximo 1000 produtos por vez
+                const produtos = [];
+                for (let lote; !lote || lote.length === 1000;) {
+                    lote = await executar(db.from('produtos').select('*').order('nome').order('id').range(produtos.length, produtos.length + 999));
+                    produtos.push(...lote);
+                }
+                if (!produtos.length) return mostrarAviso('Cadastre um produto para gerar o relatório.', true);
+                desenharRelatorioEstoque(produtos, new Date());
+                mostrarAviso('Relatório de estoque gerado. Confira nos downloads.');
+            } catch (err) { mostrarAviso('Não foi possível gerar o relatório. Verifique sua conexão e tente novamente.', true); }
+            finally { botao.disabled = false; }
+        }
+        function desenharRelatorioEstoque(produtos, agora) {
+            const doc = new window.jspdf.jsPDF();
+            const data = agora.toLocaleDateString('pt-BR'), hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const direita = { align: 'right' };
+            let y;
+            const cabecalho = () => {
+                doc.setFontSize(9); doc.setFont('helvetica', 'bold');
+                doc.text('Produto', 14, y); doc.text('EAN/GTIN', 78, y);
+                [['Estoque', 122], ['Custo un.', 145], ['Venda un.', 169], ['Total custo', 196]].forEach(([texto, x]) => doc.text(texto, x, y, direita));
+                doc.line(14, y + 2, 196, y + 2);
+                doc.setFont('helvetica', 'normal');
+                y += 8;
+            };
+            doc.setFontSize(18); doc.setFont('helvetica', 'bold');
+            doc.text('My Fashion', 14, 18);
+            doc.setFontSize(13); doc.text('Relatório de estoque', 14, 26);
+            doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+            doc.text(`Posição em ${data}, às ${hora}`, 14, 32);
+            y = 42; cabecalho();
+            let unidades = 0, custo = 0, venda = 0;
+            for (const p of produtos) {
+                const nome = doc.splitTextToSize(p.nome, 60);
+                if (y + nome.length * 4.5 > 280) { doc.addPage(); y = 18; cabecalho(); }
+                doc.text(nome, 14, y);
+                doc.text(p.ean || '-', 78, y);
+                doc.text(String(p.estoque), 122, y, direita);
+                doc.text(formatarMoeda(p.custo), 145, y, direita);
+                doc.text(formatarMoeda(p.preco_venda), 169, y, direita);
+                doc.text(formatarMoeda(p.estoque * p.custo), 196, y, direita);
+                unidades += Number(p.estoque); custo += p.estoque * p.custo; venda += p.estoque * p.preco_venda;
+                y += nome.length * 4.5 + 2.5;
+            }
+            if (y > 258) { doc.addPage(); y = 18; }
+            doc.line(14, y - 2, 196, y - 2);
+            doc.setFontSize(10); doc.setFont('helvetica', 'bold');
+            [['Produtos cadastrados', String(produtos.length)], ['Unidades em estoque', String(unidades)], ['Estoque a preço de custo', formatarMoeda(custo)], ['Estoque a preço de venda', formatarMoeda(venda)]]
+                .forEach(([texto, total], i) => { doc.text(texto, 14, y + 5 + i * 6); doc.text(total, 196, y + 5 + i * 6, direita); });
+            const paginas = doc.getNumberOfPages();
+            doc.setFontSize(8); doc.setFont('helvetica', 'normal');
+            for (let i = 1; i <= paginas; i++) { doc.setPage(i); doc.text(`${data} ${hora}  |  Página ${i} de ${paginas}`, 196, 290, direita); }
+            doc.save(`Estoque_${agora.toLocaleDateString('sv-SE')}.pdf`);
+        }
+
         // --- CARRINHO (VENDAS E COMPRAS) ---
         let listaVendasGlobais = []; let listaComprasGlobais = []; let listaFinanceiroGlobal = [];
 
@@ -743,6 +864,7 @@
             if(item) item.quantidade = total; else carrinho.push({ produto: produto, quantidade: qtd });
             erroCarrinho(tipo, '');
             campoQtd.value = 1;
+            return true;
         }
 
         function desenharCarrinho(tipo, carrinho, preco, remover) {
@@ -756,7 +878,7 @@
 
         const FORMAS = { PIX: 'Pix', DINHEIRO: 'Dinheiro', CARTAO: 'Cartão', FIADO: 'Fiado' };
         const dataSimples = d => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-        const descreverPagamento = v => (FORMAS[v.forma_pagamento] || 'Não registrado') + (v.vencimento ? `, vence em ${dataSimples(v.vencimento)}` : '');
+        const descreverPagamento = v => (FORMAS[v.forma_pagamento] || 'Não registrado') + (v.parcelas > 1 ? ` em ${v.parcelas}x, primeira em ${dataSimples(v.vencimento)}` : v.vencimento ? `, vence em ${dataSimples(v.vencimento)}` : '');
         const seloCancelada = r => r.cancelada_em ? `<br><span class="text-red-700">Cancelada em ${new Date(r.cancelada_em).toLocaleDateString('pt-BR')}</span>` : '';
         const totalDaLinha = r => r.cancelada_em ? `<s>${formatarMoeda(r.total)}</s>` : formatarMoeda(r.total);
         const textoEstoque = (itens, verbo) => itens && itens.length ? `O estoque será ${verbo}: ${itens.map(i => `${i.quantidade}x ${i.produto_nome}`).join(', ')}.` : 'Os itens não foram registrados na época, então o estoque não muda. Ajuste em Produtos, se precisar.';
@@ -769,50 +891,267 @@
         }
         async function abrirModalNovaVenda() {
             carrinhoVenda = [];
-            const vencimento = new Date();
-            vencimento.setDate(vencimento.getDate() + 30);
-            preencher({ 'venda-desconto': '0', 'venda-qtd': 1, 'venda-forma': '', 'venda-vencimento': vencimento.toLocaleDateString('sv-SE') });
-            alternarVencimento();
+            preencher({ 'venda-desconto': '0', 'venda-qtd': 1 });
+            limparPrazo('venda');
             await Promise.all([carregarClientes(), carregarProdutos()]);
-            preencherSelect('venda-cliente', 'Selecione o cliente', listaClientesGlobais, c => c.nome);
+            listarClientesDaVenda();
+            alternarNovoCliente(false);
             preencherSelect('venda-produto', 'Selecione o produto', listaProdutosGlobais.filter(p => p.estoque > 0), p => `${p.nome} (Estoque: ${p.estoque})`);
             erroCarrinho('venda', '');
             atualizarCarrinhoVendaUI();
             abrirPainel('venda');
         }
-        function alternarVencimento() { document.getElementById('caixa-vencimento').hidden = valor('venda-forma') !== 'FIADO'; }
+        function listarClientesDaVenda() { preencherSelect('venda-cliente', 'Selecione o cliente', listaClientesGlobais, c => c.nome); }
+        // --- PARCELAS (FINANCEIRO, VENDAS E COMPRAS) ---
+        // Cada parcela vira uma conta própria no financeiro
+        const parcelas = { fin: [], venda: [], compra: [] };
+        const totalVenda = () => centavos(somarCarrinho(carrinhoVenda, 'preco_venda') - (Number(valor('venda-desconto')) || 0));
+        const totalCompra = () => centavos(somarCarrinho(carrinhoCompra, 'custo'));
+        const PARCELAMENTO = {
+            fin: { total: () => Number(valor('fin-valor')) || 0, ativo: () => !valor('fin-id') },
+            venda: { total: totalVenda, ativo: () => valor('venda-forma') === 'FIADO', somaExata: true },
+            compra: { total: totalCompra, ativo: () => valor('compra-forma') === 'PRAZO', somaExata: true }
+        };
+        document.querySelectorAll('[data-parcelas]').forEach(caixa => {
+            const nome = caixa.dataset.parcelas;
+            caixa.innerHTML = `<div id="${nome}-lista-parcelas" role="group" aria-label="Parcelas" class="mb-6 bg-marca-fundo p-4 rounded border" hidden><p class="font-semibold mb-1">Parcelas</p><p class="text-sm mb-3">Uma por mês. Altere o valor ou o vencimento de cada uma, se precisar.</p><div id="${nome}-parcelas-linhas"></div><p id="${nome}-parcelas-soma" aria-live="polite" class="border-t pt-3 mt-3 font-medium"></p></div>`;
+        });
+
+        function somarMeses(data, meses) {
+            const [ano, mes, dia] = data.split('-').map(Number);
+            const ultimoDia = new Date(Date.UTC(ano, mes + meses, 0)).getUTCDate();
+            return new Date(Date.UTC(ano, mes - 1 + meses, Math.min(dia, ultimoDia))).toISOString().slice(0, 10);
+        }
+        // Refaz só o que mudou: 'valor', 'vencimento' ou, sem o segundo argumento, tudo
+        function gerarParcelas(nome, mudou) {
+            const quantidade = Number(valor(nome + '-parcelas'));
+            const parcelado = PARCELAMENTO[nome].ativo() && !validarQuantidade(nome) && quantidade > 1;
+            document.getElementById(nome + '-lista-parcelas').hidden = !parcelado;
+            document.getElementById(nome + '-vencimento-rotulo').innerText = parcelado ? 'Primeiro vencimento' : 'Vencimento';
+            if (!parcelado) { parcelas[nome] = []; return; }
+            const anteriores = parcelas[nome].length === quantidade ? parcelas[nome] : null;
+            const total = Math.round(PARCELAMENTO[nome].total() * 100);
+            const base = Math.floor(total / quantidade);
+            const primeiro = valor(nome + '-vencimento');
+            parcelas[nome] = Array.from({ length: quantidade }, (_, i) => ({
+                // os centavos que sobram vão para as primeiras parcelas
+                valor: anteriores && mudou === 'vencimento' ? anteriores[i].valor : total > 0 ? ((base + (i < total - base * quantidade ? 1 : 0)) / 100).toFixed(2) : '',
+                vencimento: anteriores && mudou === 'valor' ? anteriores[i].vencimento : primeiro ? somarMeses(primeiro, i) : ''
+            }));
+            document.getElementById(nome + '-parcelas-linhas').innerHTML = parcelas[nome].map((p, i) => {
+                const [idValor, idVencimento] = idsParcela(nome, i);
+                REGRAS[idValor] = REGRAS['fin-valor'];
+                REGRAS[idVencimento] = REGRAS['fin-vencimento'];
+                return `<div class="flex gap-2 mb-2"><span class="w-9 pt-2 text-sm">${i + 1}/${quantidade}</span><div class="w-24 sm:flex-1"><input type="number" step="0.01" id="${idValor}" aria-label="Valor da parcela ${i + 1}" value="${p.valor}" oninput="alterarParcela('${nome}', ${i}, 'valor', this.value)" class="w-full border p-2 rounded"></div><div class="flex-1 min-w-0"><input type="date" id="${idVencimento}" aria-label="Vencimento da parcela ${i + 1}" value="${p.vencimento}" oninput="alterarParcela('${nome}', ${i}, 'vencimento', this.value)" class="w-full border p-2 rounded"></div></div>`;
+            }).join('');
+            mostrarSomaParcelas(nome);
+        }
+        const validarQuantidade = nome => REGRAS['fin-parcelas'](valor(nome + '-parcelas'));
+        const idsParcela = (nome, i) => [`${nome}-parcela-valor-${i}`, `${nome}-parcela-vencimento-${i}`];
+        const camposParcelas = nome => [nome + '-parcelas', nome + '-vencimento', ...parcelas[nome].flatMap((p, i) => idsParcela(nome, i))];
+        const diferencaParcelas = nome => centavos(parcelas[nome].reduce((t, p) => t + Number(p.valor), 0) - PARCELAMENTO[nome].total());
+        function alterarParcela(nome, i, campo, novo) { parcelas[nome][i][campo] = novo; mostrarSomaParcelas(nome); }
+        function mostrarSomaParcelas(nome) {
+            const diferenca = diferencaParcelas(nome);
+            const soma = document.getElementById(nome + '-parcelas-soma');
+            soma.innerText = `Soma das parcelas: ${formatarMoeda(PARCELAMENTO[nome].total() + diferenca)}` + (diferenca ? ` (${formatarMoeda(Math.abs(diferenca))} a ${diferenca > 0 ? 'mais' : 'menos'} que o valor total)` : '');
+            soma.classList.toggle('text-red-700', !!diferenca && !!PARCELAMENTO[nome].somaExata);
+        }
+        // Parcelas prontas para gravar; sem parcelamento, uma só com o valor total
+        function parcelasParaGravar(nome) {
+            if (!parcelas[nome].length) return [{ valor: centavos(PARCELAMENTO[nome].total()), vencimento: valor(nome + '-vencimento') }];
+            if (PARCELAMENTO[nome].somaExata && diferencaParcelas(nome)) throw { code: 'P0001', message: 'A soma das parcelas precisa ser igual ao total. Ajuste os valores.' };
+            return parcelas[nome].map(p => ({ valor: centavos(Number(p.valor)), vencimento: p.vencimento }));
+        }
+        function alternarPrazo(nome) {
+            document.getElementById(nome + '-prazo').hidden = !PARCELAMENTO[nome].ativo();
+            gerarParcelas(nome);
+        }
+        // Volta ao padrão ao abrir o painel: uma parcela, para daqui a 30 dias
+        function limparPrazo(nome) {
+            const vencimento = new Date();
+            vencimento.setDate(vencimento.getDate() + 30);
+            preencher({ [nome + '-forma']: '', [nome + '-parcelas']: 1, [nome + '-vencimento']: vencimento.toLocaleDateString('sv-SE') });
+            alternarPrazo(nome);
+        }
+
+        // --- LEITOR DE CÓDIGO DE BARRAS ---
+        // Usa o leitor do próprio navegador; onde não existe (iPhone), baixa uma biblioteca só ao abrir a câmera
+        let leitura = 0; let cameraAberta = null; let leitorAtual = 'venda';
+        // o que fazer com o código lido; devolve false para continuar lendo
+        const AO_LER = { venda: codigo => selecionarPorCodigo(codigo), produto: codigo => preencherCodigoDoProduto(codigo) };
+        document.querySelectorAll('[data-leitor]').forEach(caixa => {
+            const nome = caixa.dataset.leitor;
+            caixa.innerHTML = `<button id="${nome}-leitor-abrir" onclick="abrirLeitor('${nome}')" class="mt-3 text-marca-acao underline">Ler código de barras com a câmera</button><div id="${nome}-leitor" class="mt-3" hidden><video id="${nome}-leitor-video" playsinline muted aria-label="Imagem da câmera" class="w-full max-h-56 object-cover rounded bg-black"></video><button id="${nome}-leitor-fechar" onclick="fecharLeitor()" class="mt-2 px-4 py-2 bg-white border border-marca-campo rounded">Fechar câmera</button></div><p id="${nome}-leitor-aviso" role="status" class="mt-2 text-sm"></p>`;
+        });
+        const parteLeitor = (parte = '') => document.getElementById(`${leitorAtual}-leitor${parte}`);
+        const avisoLeitor = texto => { parteLeitor('-aviso').innerText = texto; };
+
+        async function criarLeitor() {
+            let Leitor = window.BarcodeDetector;
+            const nativos = Leitor ? await Leitor.getSupportedFormats().catch(() => []) : [];
+            if (!nativos.includes('ean_13')) {
+                if (!window.BarcodeDetectionAPI) await new Promise((ok, falhou) => {
+                    const script = document.createElement('script');
+                    script.src = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js';
+                    script.integrity = 'sha384-SC+eeXw6D/wcY+7WXZ/FOrAewXC8KjstorLGl/wE/i/pnh5n3WzfaIuDyOHylAof';
+                    script.crossOrigin = 'anonymous';
+                    script.onload = ok;
+                    script.onerror = () => { script.remove(); falhou(new Error('leitor')); };
+                    document.head.appendChild(script);
+                });
+                Leitor = window.BarcodeDetectionAPI.BarcodeDetector;
+            }
+            const aceitos = await Leitor.getSupportedFormats();
+            return new Leitor({ formats: ['ean_13', 'ean_8', 'upc_a', 'itf'].filter(f => aceitos.includes(f)) });
+        }
+
+        async function abrirLeitor(nome) {
+            leitorAtual = nome;
+            const estaLeitura = ++leitura;
+            const ativa = () => estaLeitura === leitura;
+            const video = parteLeitor('-video');
+            parteLeitor().hidden = false;
+            parteLeitor('-abrir').hidden = true;
+            parteLeitor('-fechar').focus();
+            avisoLeitor('Abrindo a câmera…');
+            try {
+                if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NotFoundError' };
+                const imagem = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } });
+                // o painel pode ter sido fechado enquanto o celular pedia permissão
+                if (!ativa()) return imagem.getTracks().forEach(t => t.stop());
+                cameraAberta = imagem;
+                video.srcObject = imagem;
+                await video.play();
+                const leitor = await criarLeitor();
+                if (!ativa()) return;
+                avisoLeitor('Aponte a câmera para o código de barras.');
+                let falhas = 0;
+                while (ativa()) {
+                    try {
+                        const codigos = video.readyState >= 2 ? await leitor.detect(video) : [];
+                        falhas = 0;
+                        const codigo = codigos.map(c => c.rawValue).find(eanValido);
+                        if (codigo && ativa() && AO_LER[leitorAtual](codigo)) return;
+                    } catch (err) { if (++falhas >= 10) throw err; }
+                    await new Promise(r => setTimeout(r, 200));
+                }
+            } catch (err) {
+                if (!ativa()) return;
+                fecharLeitor();
+                parteLeitor('-abrir').focus();
+                avisoLeitor(err.name === 'NotAllowedError' ? 'O uso da câmera foi bloqueado. Libere a câmera para este site nas configurações do navegador e tente de novo.'
+                    : err.name === 'NotFoundError' ? 'Nenhuma câmera disponível neste aparelho.'
+                    : 'Não foi possível usar a câmera. Feche outros aplicativos que a usem, verifique sua conexão e tente de novo.');
+            }
+        }
+        function fecharLeitor() {
+            leitura++;
+            cameraAberta?.getTracks().forEach(t => t.stop());
+            cameraAberta = null;
+            parteLeitor('-video').srcObject = null;
+            parteLeitor().hidden = true;
+            parteLeitor('-abrir').hidden = false;
+            avisoLeitor('');
+        }
+        // o mesmo código pode vir com zeros à esquerda, conforme o formato
+        const igualarCodigo = c => c.padStart(14, '0');
+        function preencherCodigoDoProduto(codigo) {
+            const outro = listaProdutosGlobais.find(p => p.ean && p.id !== valor('produto-id') && igualarCodigo(p.ean) === igualarCodigo(codigo));
+            if (outro) { avisoLeitor(`O código ${codigo} já está no produto ${outro.nome}.`); return false; }
+            fecharLeitor();
+            preencher({ 'produto-ean': codigo });
+            limparErro(document.getElementById('produto-ean'));
+            avisoLeitor(`Código ${codigo} lido.`);
+            parteLeitor('-abrir').focus();
+            return true;
+        }
+        // Seleciona o produto lido; se não der, avisa e continua lendo
+        function selecionarPorCodigo(codigo) {
+            const produto = listaProdutosGlobais.find(p => p.ean && igualarCodigo(p.ean) === igualarCodigo(codigo));
+            if (!produto) { avisoLeitor(`Nenhum produto com o código ${codigo}. Cadastre esse código em Produtos ou escolha na lista.`); return false; }
+            if (produto.estoque < 1) { avisoLeitor(`${produto.nome} está sem estoque.`); return false; }
+            fecharLeitor();
+            preencher({ 'venda-produto': produto.id });
+            erroCarrinho('venda', '');
+            avisoLeitor(`${produto.nome} selecionado. Confira a quantidade e toque em Adicionar.`);
+            document.getElementById('venda-adicionar').focus(); // não abre o teclado do celular
+            return true;
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden && cameraAberta) fecharLeitor(); });
+
+        // Cadastra o cliente sem sair da venda, mantendo os produtos já adicionados
+        function alternarNovoCliente(abrir) {
+            const caixa = document.getElementById('venda-novo-cliente');
+            const mudou = caixa.hidden === abrir;
+            caixa.hidden = !abrir;
+            document.getElementById('venda-escolher-cliente').hidden = abrir;
+            document.getElementById('venda-novo-cliente-erro').innerText = '';
+            preencher({ 'venda-cliente-nome': '', 'venda-cliente-telefone': '' });
+            ['venda-cliente', 'venda-cliente-nome'].forEach(id => limparErro(document.getElementById(id)));
+            if (mudou) document.getElementById(abrir ? 'venda-cliente-nome' : 'venda-cliente').focus();
+        }
+        async function guardarClienteDaVenda() {
+            const painel = document.getElementById('modal-venda');
+            const erro = document.getElementById('venda-novo-cliente-erro');
+            if (painel.dataset.salvando || !validarCampos(['venda-cliente-nome'])) return;
+            const botoes = painel.querySelectorAll('#venda-novo-cliente button, [data-acoes] button');
+            erro.innerText = '';
+            painel.dataset.salvando = '1';
+            botoes.forEach(b => b.disabled = true);
+            try {
+                const cliente = await executar(db.from('clientes').insert([{ nome: valor('venda-cliente-nome').trim(), telefone: valor('venda-cliente-telefone').trim() }]).select('*').single());
+                listaClientesGlobais = [...listaClientesGlobais, cliente].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+                listarClientesDaVenda();
+                alternarNovoCliente(false);
+                preencher({ 'venda-cliente': cliente.id });
+                mostrarAviso('Cliente cadastrado e selecionado.');
+            } catch (err) {
+                erro.innerText = 'Não foi possível salvar o cliente. Verifique sua conexão e tente novamente.';
+            } finally {
+                delete painel.dataset.salvando;
+                botoes.forEach(b => b.disabled = false);
+            }
+        }
         function cancelarVenda(id) {
             const v = listaVendasGlobais.find(x => x.id === id); if(!v) return;
             const cliente = v.clientes ? v.clientes.nome : 'cliente desconhecido';
-            const pagamento = v.forma_pagamento === 'FIADO' ? 'A conta do fiado será cancelada. Se já recebeu algum valor, devolva ao cliente.' : 'Se já recebeu, devolva o valor ao cliente.';
+            const pagamento = v.forma_pagamento === 'FIADO' ? 'As contas do fiado serão canceladas. Se já recebeu algum valor, devolva ao cliente.' : 'Se já recebeu, devolva o valor ao cliente.';
             pedirConfirmacao('Cancelar venda', `Venda de ${formatarMoeda(v.total)} para ${cliente}, em ${new Date(v.criado_em).toLocaleDateString('pt-BR')}.\n\n${textoEstoque(v.vendas_itens, 'devolvido')}\n${pagamento}\n\nNão é possível desfazer.`, 'Cancelar venda',
                 { gravar: () => executar(db.rpc('cancelar_venda', { p_venda: id })), sucesso: 'Venda cancelada.', recarregar: carregarVendas });
         }
         function fecharModalVenda() { fecharPainel('venda'); }
-        function adicionarAoCarrinhoVenda() { adicionarAoCarrinho('venda', carrinhoVenda, true); atualizarCarrinhoVendaUI(); }
+        function adicionarAoCarrinhoVenda() { if (!cameraAberta) avisoLeitor(''); adicionarAoCarrinho('venda', carrinhoVenda, true); atualizarCarrinhoVendaUI(); }
         function removerDoCarrinhoVenda(index) { carrinhoVenda.splice(index, 1); atualizarCarrinhoVendaUI(); }
         function atualizarCarrinhoVendaUI() {
             desenharCarrinho('venda', carrinhoVenda, 'preco_venda', 'removerDoCarrinhoVenda');
-            document.getElementById('venda-total-final').innerText = formatarMoeda(somarCarrinho(carrinhoVenda, 'preco_venda') - (Number(valor('venda-desconto')) || 0));
+            document.getElementById('venda-total-final').innerText = formatarMoeda(totalVenda());
+            gerarParcelas('venda', 'valor');
         }
         async function guardarVenda() {
+            if (!document.getElementById('venda-novo-cliente').hidden) {
+                document.getElementById('venda-cliente-nome').focus();
+                document.getElementById('venda-novo-cliente-erro').innerText = 'Salve o cliente ou volte à lista antes de registrar a venda.';
+                return;
+            }
             if(!carrinhoVenda.length) return erroCarrinho('venda', 'Adicione ao menos um produto.');
             const desconto = centavos(Number(valor('venda-desconto')) || 0);
-            const total = centavos(somarCarrinho(carrinhoVenda, 'preco_venda') - desconto);
-            const fiado = valor('venda-forma') === 'FIADO';
-            const campos = ['venda-cliente', 'venda-desconto', 'venda-forma', ...(fiado ? ['venda-vencimento'] : [])];
-            if (await salvarPainel('venda', campos, () => executar(db.rpc('registrar_venda', { p_cliente: valor('venda-cliente'), p_desconto: desconto, p_total: total, p_forma: valor('venda-forma'), p_vencimento: fiado ? valor('venda-vencimento') : null, p_itens: itensParaGravar(carrinhoVenda) })))) { mostrarAviso(fiado && total > 0 ? 'Venda registrada. A conta a receber foi criada no financeiro.' : 'Venda registrada.'); carregarVendas(); }
+            const total = totalVenda();
+            const fiado = valor('venda-forma') === 'FIADO' && total > 0;
+            const campos = ['venda-cliente', 'venda-desconto', 'venda-forma', ...(fiado ? camposParcelas('venda') : [])];
+            if (await salvarPainel('venda', campos, async () => executar(db.rpc('registrar_venda', { p_cliente: valor('venda-cliente'), p_desconto: desconto, p_total: total, p_forma: valor('venda-forma'), p_vencimento: null, p_itens: itensParaGravar(carrinhoVenda), p_parcelas: fiado ? parcelasParaGravar('venda') : null })))) { mostrarAviso(fiado ? 'Venda registrada. O fiado foi para as contas a receber.' : 'Venda registrada.'); carregarVendas(); }
         }
 
         // --- MÓDULO: COMPRAS (ENTRADA DE ESTOQUE) ---
         async function carregarCompras() {
             listaComprasGlobais = await carregarTabela('compras', db.from('compras').select('*, fornecedores(nome), compras_itens(produto_nome, quantidade)').order('criado_em', { ascending: false }),
-                c => `<tr class="border-b hover:bg-marca-fundo"><td class="p-2">${new Date(c.criado_em).toLocaleDateString('pt-BR')}</td><td class="p-2">${esc(c.fornecedores ? c.fornecedores.nome : 'Desconhecido')}</td><td class="p-2">${resumirItens(c.compras_itens)}</td><td class="p-2 text-right font-semibold">${totalDaLinha(c)}${seloCancelada(c)}</td><td class="p-2 text-center">${c.cancelada_em ? '-' : `<button onclick="cancelarCompra('${c.id}')" class="text-red-700 underline">Cancelar compra</button>`}</td></tr>`,
+                c => `<tr class="border-b hover:bg-marca-fundo"><td class="p-2">${new Date(c.criado_em).toLocaleDateString('pt-BR')}</td><td class="p-2">${esc(c.fornecedores ? c.fornecedores.nome : 'Desconhecido')}</td><td class="p-2">${resumirItens(c.compras_itens)}</td><td class="p-2 text-right font-semibold">${totalDaLinha(c)}</td><td class="p-2">${c.parcelas === null || c.parcelas === undefined ? 'Não registrado' : c.parcelas ? `A prazo em ${c.parcelas}x` : 'À vista'}${seloCancelada(c)}</td><td class="p-2 text-center">${c.cancelada_em ? '-' : `<button onclick="cancelarCompra('${c.id}')" class="text-red-700 underline">Cancelar compra</button>`}</td></tr>`,
                 'Nenhuma compra registrada. Registre a primeira para dar entrada no estoque.', ['Registrar compra', 'abrirModalNovaCompra']);
         }
         async function abrirModalNovaCompra() {
             carrinhoCompra = [];
-            preencher({ 'compra-qtd': 1 });
+            preencher({ 'compra-qtd': 1, 'compra-custo': '', 'compra-preco': '' });
+            limparPrazo('compra');
             await Promise.all([carregarFornecedores(), carregarProdutos()]);
             preencherSelect('compra-fornecedor', 'Selecione o fornecedor', listaFornecedoresGlobais, f => f.nome);
             preencherSelect('compra-produto', 'Selecione o produto', listaProdutosGlobais, p => p.nome);
@@ -822,102 +1161,152 @@
         }
         function cancelarCompra(id) {
             const c = listaComprasGlobais.find(x => x.id === id); if(!c) return;
-            pedirConfirmacao('Cancelar compra', `Compra de ${formatarMoeda(c.total)} de ${c.fornecedores ? c.fornecedores.nome : 'fornecedor desconhecido'}, em ${new Date(c.criado_em).toLocaleDateString('pt-BR')}.\n\n${textoEstoque(c.compras_itens, 'reduzido')}\n\nNão é possível desfazer.`, 'Cancelar compra',
+            pedirConfirmacao('Cancelar compra', `Compra de ${formatarMoeda(c.total)} de ${c.fornecedores ? c.fornecedores.nome : 'fornecedor desconhecido'}, em ${new Date(c.criado_em).toLocaleDateString('pt-BR')}.\n\n${textoEstoque(c.compras_itens, 'reduzido')}${c.compras_itens?.length ? ' O custo e o preço de antes voltam, se não mudaram depois.' : ''}${c.parcelas ? '\n\nAs contas a pagar desta compra serão canceladas. Se já pagou alguma, combine a devolução com o fornecedor.' : ''}\n\nNão é possível desfazer.`, 'Cancelar compra',
                 { gravar: () => executar(db.rpc('cancelar_compra', { p_compra: id })), sucesso: 'Compra cancelada.', recarregar: carregarCompras });
         }
         function fecharModalCompra() { fecharPainel('compra'); }
-        function adicionarAoCarrinhoCompra() { adicionarAoCarrinho('compra', carrinhoCompra, false); atualizarCarrinhoCompraUI(); }
+        // Traz os valores já postos nesta compra ou, se não houver, os do cadastro
+        function preencherValoresCompra() {
+            const id = valor('compra-produto');
+            const p = carrinhoCompra.find(i => i.produto.id === id)?.produto || listaProdutosGlobais.find(x => x.id === id);
+            preencher({ 'compra-custo': p?.custo, 'compra-preco': p?.preco_venda });
+        }
+        function adicionarAoCarrinhoCompra() {
+            const id = valor('compra-produto');
+            const custo = valor('compra-custo'), preco = valor('compra-preco');
+            if (id && (dinheiro(custo) || dinheiro(preco))) return erroCarrinho('compra', 'Informe o custo e o preço de venda, a partir de zero.');
+            if (!adicionarAoCarrinho('compra', carrinhoCompra, false)) return;
+            const item = carrinhoCompra.find(i => i.produto.id === id);
+            item.produto = { ...item.produto, custo: centavos(Number(custo)), preco_venda: centavos(Number(preco)) };
+            preencher({ 'compra-produto': '', 'compra-custo': '', 'compra-preco': '' });
+            atualizarCarrinhoCompraUI();
+        }
         function removerDoCarrinhoCompra(index) { carrinhoCompra.splice(index, 1); atualizarCarrinhoCompraUI(); }
         function atualizarCarrinhoCompraUI() {
             desenharCarrinho('compra', carrinhoCompra, 'custo', 'removerDoCarrinhoCompra');
-            document.getElementById('compra-total-final').innerText = formatarMoeda(somarCarrinho(carrinhoCompra, 'custo'));
+            document.getElementById('compra-total-final').innerText = formatarMoeda(totalCompra());
+            gerarParcelas('compra', 'valor');
         }
         async function guardarCompra() {
             if(!carrinhoCompra.length) return erroCarrinho('compra', 'Adicione ao menos um produto.');
-            const total = centavos(somarCarrinho(carrinhoCompra, 'custo'));
-            if (await salvarPainel('compra', ['compra-fornecedor'], () => executar(db.rpc('registrar_compra', { p_fornecedor: valor('compra-fornecedor'), p_total: total, p_itens: itensParaGravar(carrinhoCompra) })))) { mostrarAviso('Compra registrada.'); carregarCompras(); }
+            const prazo = valor('compra-forma') === 'PRAZO' && totalCompra() > 0;
+            const campos = ['compra-fornecedor', 'compra-forma', ...(prazo ? camposParcelas('compra') : [])];
+            if (await salvarPainel('compra', campos, async () => executar(db.rpc('registrar_compra', { p_fornecedor: valor('compra-fornecedor'), p_total: totalCompra(), p_itens: itensParaGravar(carrinhoCompra).map((item, i) => ({ ...item, custo: carrinhoCompra[i].produto.custo, preco_venda: carrinhoCompra[i].produto.preco_venda })), p_parcelas: prazo ? parcelasParaGravar('compra') : [] })))) { mostrarAviso(prazo ? 'Compra registrada e produtos atualizados. O valor foi para as contas a pagar.' : 'Compra registrada e produtos atualizados.'); carregarCompras(); }
         }
 
         // --- MÓDULO FINANCEIRO ---
-        async function carregarFinanceiro() {
-            listaFinanceiroGlobal = await carregarTabela('financeiro', db.from('financeiro').select('*').order('vencimento', { ascending: true }),
-                f => `<tr class="border-b hover:bg-marca-fundo"><td class="p-2">${f.tipo === 'RECEBER' ? 'A receber' : 'A pagar'}</td><td class="p-2">${esc(f.descricao)}</td><td class="p-2 text-right font-semibold ${f.tipo === 'RECEBER' ? 'text-green-700' : 'text-red-700'}">${formatarMoeda(f.valor)}</td><td class="p-2 text-center">${new Date(f.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</td><td class="p-2 text-center">${{ PAGO: 'Pago', PENDENTE: 'Pendente', CANCELADO: 'Cancelado' }[f.status]}</td><td class="p-2 text-center">${f.status === 'PENDENTE' ? `<button onclick="marcarComoPago('${f.id}')" aria-label="Marcar ${esc(f.descricao)} como pago" class="text-marca-acao underline">Marcar como pago</button>` : '-'}</td></tr>`,
-                'Nenhuma conta registrada. Registre a primeira para acompanhar os vencimentos.', ['Registrar conta', 'abrirModalNovoFinanceiro']);
+        let tipoFinanceiro = 'RECEBER';
+        const nomeTipo = tipo => tipo === 'RECEBER' ? 'conta a receber' : 'conta a pagar';
+        const situacaoConta = f => f.status === 'PAGO' ? (f.tipo === 'RECEBER' ? 'Recebida' : 'Paga') : f.status === 'CANCELADO' ? 'Cancelada' : 'Pendente';
+
+        const nomePessoa = c => (c.tipo === 'RECEBER' ? c.clientes : c.fornecedores)?.nome || '';
+        const rotuloPessoa = tipo => tipo === 'RECEBER' ? 'Cliente' : 'Fornecedor';
+        const campoPessoa = tipo => tipo === 'RECEBER' ? 'cliente_id' : 'fornecedor_id';
+
+        const tituloContas = tipo => tipo === 'RECEBER' ? 'Contas a receber' : 'Contas a pagar';
+        function abrirContas(tipo) {
+            if (tipo !== tipoFinanceiro) document.getElementById('busca-financeiro').value = '';
+            tipoFinanceiro = tipo;
+            mudarSeparador('financeiro');
         }
-        function abrirModalNovoFinanceiro() { preencher({ 'fin-descricao': '', 'fin-valor': '', 'fin-vencimento': '' }); abrirPainel('financeiro'); }
+        async function carregarFinanceiro() {
+            document.getElementById('fin-titulo').innerText = tituloContas(tipoFinanceiro);
+            document.getElementById('fin-coluna-pessoa').innerText = rotuloPessoa(tipoFinanceiro);
+            document.getElementById('fin-novo').innerText = '+ Nova ' + nomeTipo(tipoFinanceiro);
+            // o filtro usa a aba atual na chegada da resposta, mesmo que ela tenha mudado no caminho
+            const consulta = db.from('financeiro').select('*, clientes(nome), fornecedores(nome)').order('vencimento', { ascending: true })
+                .then(r => r.error ? r : { ...r, data: r.data.filter(f => f.tipo === tipoFinanceiro) });
+            listaFinanceiroGlobal = await carregarTabela('financeiro', consulta,
+                f => `<tr class="border-b hover:bg-marca-fundo"><td class="p-2">${esc(f.descricao)}</td><td class="p-2">${esc(nomePessoa(f) || '-')}</td><td class="p-2 text-right font-semibold ${f.tipo === 'RECEBER' ? 'text-green-700' : 'text-red-700'}">${formatarMoeda(f.valor)}</td><td class="p-2 text-center">${dataSimples(f.vencimento)}</td><td class="p-2 text-center">${situacaoConta(f)}</td><td class="p-2 text-center">${f.status === 'PENDENTE' ? `<button onclick="marcarComoPago('${f.id}')" aria-label="Marcar ${esc(f.descricao)} como ${f.tipo === 'RECEBER' ? 'recebida' : 'paga'}" class="mr-3 text-marca-acao underline">Marcar como ${f.tipo === 'RECEBER' ? 'recebida' : 'paga'}</button>${botaoEditar('prepararEdicaoFinanceiro', f.id, f.descricao)}` : '-'}</td></tr>`,
+                `Nenhuma ${nomeTipo(tipoFinanceiro)}. Registre a primeira para acompanhar os vencimentos.`, ['Registrar conta', 'abrirModalNovoFinanceiro']);
+            const pendente = listaFinanceiroGlobal.filter(f => f.status === 'PENDENTE').reduce((soma, f) => soma + Number(f.valor), 0);
+            document.getElementById('fin-pendente').innerHTML = listaFinanceiroGlobal.length ? `Total pendente: <strong>${formatarMoeda(pendente)}</strong>` : '';
+        }
+
+        async function abrirFinanceiro(conta, titulo) {
+            const tipo = tipoFinanceiro;
+            await (tipo === 'RECEBER' ? carregarClientes() : carregarFornecedores());
+            if (tipo !== tipoFinanceiro) return;
+            const pessoas = [...(tipo === 'RECEBER' ? listaClientesGlobais : listaFornecedoresGlobais)];
+            const atual = conta[campoPessoa(tipo)];
+            // se a lista não carregou, mantém quem já estava na conta
+            if (atual && !pessoas.some(p => p.id === atual)) pessoas.push({ id: atual, nome: nomePessoa(conta) });
+            preencherSelect('fin-pessoa', 'Não informado', pessoas, p => p.nome);
+            preencher({ 'fin-pessoa': atual });
+            document.getElementById('fin-pessoa-rotulo').innerText = rotuloPessoa(tipo) + ' (opcional)';
+            const origem = conta.venda_id ? 'O cliente e o valor vêm de uma venda no fiado' : conta.compra_id ? 'O fornecedor e o valor vêm de uma compra a prazo' : '';
+            document.getElementById('fin-pessoa').disabled = !!origem;
+            preencher({ 'fin-id': conta.id, 'fin-descricao': conta.descricao, 'fin-valor': conta.valor, 'fin-vencimento': conta.vencimento, 'fin-parcelas': 1 });
+            document.getElementById('fin-caixa-parcelas').hidden = !!conta.id;
+            document.getElementById('fin-valor-rotulo').innerText = conta.id ? 'Valor (R$)' : 'Valor total (R$)';
+            document.getElementById('fin-valor').disabled = !!origem;
+            document.getElementById('fin-valor-fixo').hidden = !origem;
+            document.getElementById('fin-valor-fixo').innerText = origem + ' e não podem ser alterados aqui.';
+            gerarParcelas('fin');
+            abrirPainel('financeiro', titulo);
+        }
+        function abrirModalNovoFinanceiro() { return abrirFinanceiro({}, 'Nova ' + nomeTipo(tipoFinanceiro)); }
+        function prepararEdicaoFinanceiro(id) {
+            const conta = listaFinanceiroGlobal.find(f => f.id === id);
+            if (conta) return abrirFinanceiro(conta, 'Editar ' + nomeTipo(conta.tipo));
+        }
         function fecharModalFinanceiro() { fecharPainel('financeiro'); }
+        // Só altera contas pendentes: outra pessoa pode ter pago ou cancelado antes
+        async function alterarContaPendente(id, dados) {
+            const alteradas = await executar(db.from('financeiro').update(dados).eq('id', id).eq('status', 'PENDENTE').select('id'));
+            if (!alteradas.length) throw { code: 'P0001', message: 'Esta conta já foi paga ou cancelada. Atualize a página.' };
+        }
         async function guardarFinanceiro() {
-            const dados = { tipo: valor('fin-tipo'), descricao: valor('fin-descricao').trim(), valor: valor('fin-valor'), vencimento: valor('fin-vencimento'), status: 'PENDENTE' };
-            if (await salvarPainel('financeiro', ['fin-descricao', 'fin-valor', 'fin-vencimento'], () => gravarCadastro('financeiro', '', dados))) { mostrarAviso('Conta salva.'); carregarFinanceiro(); }
+            const id = valor('fin-id');
+            const descricao = valor('fin-descricao').trim();
+            const pessoa = { [campoPessoa(tipoFinanceiro)]: valor('fin-pessoa') || null };
+            const conta = { descricao, ...pessoa, valor: centavos(Number(valor('fin-valor'))), vencimento: valor('fin-vencimento') };
+            const novas = parcelasParaGravar('fin').map((p, i, todas) => ({ ...p, ...pessoa, descricao: descricao + (todas.length > 1 ? ` (${i + 1}/${todas.length})` : ''), tipo: tipoFinanceiro, status: 'PENDENTE' }));
+            const campos = ['fin-descricao', 'fin-valor', ...(id ? ['fin-vencimento'] : camposParcelas('fin'))];
+            if (document.getElementById('fin-valor').disabled) { delete conta.valor; delete conta[campoPessoa(tipoFinanceiro)]; }
+            // todas as parcelas vão num único envio: ou entram todas, ou nenhuma
+            if (await salvarPainel('financeiro', campos, () => id ? alterarContaPendente(id, conta) : executar(db.from('financeiro').insert(novas)))) {
+                mostrarAviso(novas.length > 1 ? `${novas.length} parcelas salvas.` : 'Conta salva.');
+                carregarFinanceiro();
+            }
         }
         async function marcarComoPago(id) {
             const conta = listaFinanceiroGlobal.find(f => f.id === id);
             if(!conta) return;
-            pedirConfirmacao('Marcar conta como paga', `${conta.descricao}, no valor de ${formatarMoeda(conta.valor)}.\n\nNão é possível desfazer.`, 'Marcar como paga', {
-                gravar: async () => {
-                    const dados = await executar(db.from('financeiro').update({ status: 'PAGO' }).eq('id', id).eq('status', 'PENDENTE').select('id'));
-                    if (!dados.length) throw { code: 'P0001', message: 'Esta conta já foi paga ou cancelada. Atualize a página.' };
-                },
-                sucesso: 'Conta marcada como paga.', recarregar: carregarFinanceiro
-            });
+            const situacao = conta.tipo === 'RECEBER' ? 'recebida' : 'paga';
+            pedirConfirmacao(`Marcar conta como ${situacao}`, `${conta.descricao}, no valor de ${formatarMoeda(conta.valor)}.\n\nNão é possível desfazer.`, `Marcar como ${situacao}`,
+                { gravar: () => alterarContaPendente(id, { status: 'PAGO' }), sucesso: `Conta marcada como ${situacao}.`, recarregar: carregarFinanceiro });
         }
 
-        // --- DASHBOARD COM FILTROS E GRÁFICO ---
+        // --- DASHBOARD ---
         async function carregarDashboard() {
-            // Ler filtros de data (se existirem)
-            const inputInicio = document.getElementById('dash-inicio').value;
-            const inputFim = document.getElementById('dash-fim').value;
+            const inicio = valor('dash-inicio'), fim = valor('dash-fim');
+            // os dias começam e terminam no horário deste aparelho
+            const limite = (data, dias) => { if (!data) return null; const d = new Date(data + 'T00:00:00'); d.setDate(d.getDate() + dias); return d.toISOString(); };
+            let resumo, contas;
+            try {
+                [resumo, contas] = await Promise.all([
+                    executar(db.rpc('resumo_periodo', { p_inicio: limite(inicio, 0), p_fim: limite(fim, 1) })),
+                    ehAdmin ? executar(db.from('financeiro').select('*, clientes(nome), fornecedores(nome)').eq('status', 'PENDENTE').order('vencimento', { ascending: true })) : []
+                ]);
+            } catch (err) { return mostrarAviso('Não foi possível carregar o dashboard. Verifique sua conexão e clique em Filtrar.', true); }
 
-            let queryVendas = db.from('vendas').select('total').is('cancelada_em', null);
-            let queryCompras = db.from('compras').select('total').is('cancelada_em', null);
+            document.getElementById('dash-periodo').innerText = inicio && fim ? `De ${dataSimples(inicio)} a ${dataSimples(fim)}` : inicio ? `Desde ${dataSimples(inicio)}` : fim ? `Até ${dataSimples(fim)}` : 'Todo o período';
+            const faturamento = Number(resumo.faturamento), cmv = Number(resumo.cmv), lucro = centavos(faturamento - cmv);
+            const linha = (nome, numero, estilo = '', parte = true) => `<tr class="border-b ${estilo}"><td class="py-3">${nome}</td><td class="py-3 text-right">${formatarMoeda(numero)}</td><td class="py-3 pl-4 w-20 text-right text-sm">${parte && faturamento ? (numero / faturamento * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : ''}</td></tr>`;
+            document.getElementById('dash-resultado').innerHTML = linha('Faturamento', faturamento, 'text-lg')
+                + (ehAdmin ? linha('CMV (custo do que foi vendido)', cmv, 'text-lg') + linha('Lucro das vendas', lucro, `text-xl font-semibold ${lucro < 0 ? 'text-red-700' : 'text-green-700'}`) + linha('Compras no período (não entram no lucro)', Number(resumo.compras), 'text-sm', false) : '');
+            const incompleto = document.getElementById('dash-incompleto');
+            incompleto.hidden = !ehAdmin || !resumo.sem_custo;
+            incompleto.innerText = `Atenção: ${resumo.sem_custo === 1 ? '1 venda antiga' : resumo.sem_custo + ' vendas antigas'}, no total de ${formatarMoeda(resumo.sem_custo_total)}, não ${resumo.sem_custo === 1 ? 'tem' : 'têm'} o custo registrado. O lucro real desse período é menor que o mostrado.`;
 
-            // Aplicar os filtros na base de dados (Lógica Supabase)
-            if(inputInicio) {
-                queryVendas = queryVendas.gte('criado_em', inputInicio + 'T00:00:00');
-                queryCompras = queryCompras.gte('criado_em', inputInicio + 'T00:00:00');
+            const hoje = new Date().toLocaleDateString('sv-SE');
+            for (const tipo of ['RECEBER', 'PAGAR']) {
+                const lista = contas.filter(c => c.tipo === tipo);
+                document.getElementById('dash-total-' + tipo).innerText = formatarMoeda(lista.reduce((soma, c) => soma + Number(c.valor), 0));
+                document.getElementById('dash-lista-' + tipo).innerHTML = lista.map(c => `<tr class="border-b"><td class="p-2">${esc(nomePessoa(c) || c.descricao)}</td><td class="p-2 text-right font-semibold">${formatarMoeda(c.valor)}</td><td class="p-2 text-right">${dataSimples(c.vencimento)}${c.vencimento < hoje ? '<br><span class="text-red-700 text-sm">Vencida</span>' : ''}</td></tr>`).join('')
+                    || `<tr><td colspan="3" class="p-4">Nenhuma ${nomeTipo(tipo)} pendente.</td></tr>`;
             }
-            if(inputFim) {
-                queryVendas = queryVendas.lte('criado_em', inputFim + 'T23:59:59');
-                queryCompras = queryCompras.lte('criado_em', inputFim + 'T23:59:59');
-            }
-
-            let dataVendas, dataCompras;
-            try { [dataVendas, dataCompras] = await Promise.all([executar(queryVendas), ehAdmin ? executar(queryCompras) : []]); }
-            catch (err) { return mostrarAviso('Não foi possível carregar o dashboard. Verifique sua conexão e clique em Filtrar.', true); }
-
-            // Calcular Somatórios
-            const totalVendas = (dataVendas || []).reduce((sum, venda) => sum + Number(venda.total), 0);
-            const totalCompras = (dataCompras || []).reduce((sum, compra) => sum + Number(compra.total), 0);
-
-            // Atualizar os números grandes em R$
-            document.getElementById('dash-vendas').innerText = formatarMoeda(totalVendas);
-            document.getElementById('dash-compras').innerText = formatarMoeda(totalCompras);
-
-            // Atualizar o Gráfico de Barras
-            const ctx = document.getElementById('graficoDashboard');
-            if (graficoInstancia) {
-                graficoInstancia.destroy(); // Apaga o gráfico antigo antes de desenhar o novo
-            }
-            
-            graficoInstancia = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: ehAdmin ? ['Faturamento', 'Gastos'] : ['Faturamento'],
-                    datasets: [{
-                        label: 'Valores em R$',
-                        data: ehAdmin ? [totalVendas, totalCompras] : [totalVendas],
-                        backgroundColor: [MARCA.anel, MARCA.ouro], // Rosa e dourado da logo
-                        borderRadius: 4
-                    }]
-                },
-                options: {
-                    animation: false,
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true } }
-                }
-            });
         }
     </script>
 </body>
